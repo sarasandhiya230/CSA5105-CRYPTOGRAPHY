@@ -1,0 +1,80 @@
+#include <stdio.h>
+#include <ctype.h>
+#include <string.h>
+
+// Safe modulo 26 returning a value in [0, 25]
+int mod26(int x) {
+    int r = x % 26;
+    return (r < 0) ? r + 26 : r;
+}
+
+// Find modular multiplicative inverse of x mod 26 (returns -1 if none)
+int modInverse(int x) {
+    x = mod26(x);
+    for (int i = 1; i < 26; i++) {
+        if ((x * i) % 26 == 1) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// Decrypt ciphertext using recovered affine key (a_inv, b)
+void affineDecrypt(const char *ciphertext, char *plaintext, int a_inv, int b) {
+    int i;
+    for (i = 0; ciphertext[i] != '\0'; i++) {
+        if (isupper((unsigned char)ciphertext[i])) {
+            int c = ciphertext[i] - 'A';
+            plaintext[i] = (char)('A' + mod26(a_inv * (c - b)));
+        } else if (islower((unsigned char)ciphertext[i])) {
+            int c = ciphertext[i] - 'a';
+            plaintext[i] = (char)('a' + mod26(a_inv * (c - b)));
+        } else {
+            plaintext[i] = ciphertext[i]; // Preserve spaces and punctuation
+        }
+    }
+    plaintext[i] = '\0';
+}
+
+int main(void) {
+    // Known plaintext-ciphertext frequency pairs:
+    // Most frequent:        E (4)  -> B (1)
+    // Second most frequent: T (19) -> U (20)
+    int p1 = 'E' - 'A', c1 = 'B' - 'A';
+    int p2 = 'T' - 'A', c2 = 'U' - 'A';
+
+    // Solve: (p2 - p1) * a ≡ (c2 - c1) (mod 26)
+    int diff_p = mod26(p2 - p1);
+    int diff_c = mod26(c2 - c1);
+    int inv_diff_p = modInverse(diff_p);
+
+    if (inv_diff_p == -1) {
+        printf("Cannot solve uniquely for 'a'.\n");
+        return 1;
+    }
+
+    int a = mod26(inv_diff_p * diff_c);
+    int b = mod26(c1 - a * p1);
+    int a_inv = modInverse(a);
+
+    if (a_inv == -1) {
+        printf("Recovered a = %d is not invertible mod 26.\n", a);
+        return 1;
+    }
+
+    printf("Recovered key: a = %d, b = %d (a^-1 mod 26 = %d)\n", a, b, a_inv);
+    printf("Encryption: C = (%dp + %d) mod 26\n", a, b);
+    printf("Decryption: p = %d(C - %d) mod 26\n\n", a_inv, b);
+
+    char ciphertext[256], plaintext[256];
+    printf("Enter ciphertext to decrypt: ");
+    if (fgets(ciphertext, sizeof(ciphertext), stdin) == NULL) {
+        return 1;
+    }
+    ciphertext[strcspn(ciphertext, "\n")] = '\0';
+
+    affineDecrypt(ciphertext, plaintext, a_inv, b);
+    printf("Decrypted plaintext: %s\n", plaintext);
+
+    return 0;
+}
