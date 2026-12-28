@@ -1,0 +1,98 @@
+#include <stdio.h>
+#include <ctype.h>
+#include <string.h>
+
+// Safe modulo 26 that always returns a value in [0, 25]
+int mod26(int x) {
+    int r = x % 26;
+    return (r < 0) ? r + 26 : r;
+}
+
+// Compute greatest common divisor using Euclidean algorithm
+int gcd(int a, int b) {
+    while (b != 0) {
+        int temp = b;
+        b = a % b;
+        a = temp;
+    }
+    return a;
+}
+
+// Find modular multiplicative inverse of a mod 26 (returns -1 if none)
+int modInverse(int a) {
+    a = mod26(a);
+    for (int x = 1; x < 26; x++) {
+        if ((a * x) % 26 == 1) {
+            return x;
+        }
+    }
+    return -1;
+}
+
+void affineEncrypt(const char *plaintext, char *ciphertext, int a, int b) {
+    a = mod26(a);
+    b = mod26(b);
+    for (int i = 0; plaintext[i] != '\0'; i++) {
+        if (isupper((unsigned char)plaintext[i])) {
+            int p = plaintext[i] - 'A';
+            ciphertext[i] = (char)('A' + mod26(a * p + b));
+        } else if (islower((unsigned char)plaintext[i])) {
+            int p = plaintext[i] - 'a';
+            ciphertext[i] = (char)('a' + mod26(a * p + b));
+        } else {
+            ciphertext[i] = plaintext[i]; // Preserve spaces/punctuation
+        }
+    }
+    ciphertext[strlen(plaintext)] = '\0';
+}
+
+void affineDecrypt(const char *ciphertext, char *plaintext, int a, int b) {
+    int a_inv = modInverse(a);
+    b = mod26(b);
+    for (int i = 0; ciphertext[i] != '\0'; i++) {
+        if (isupper((unsigned char)ciphertext[i])) {
+            int c = ciphertext[i] - 'A';
+            plaintext[i] = (char)('A' + mod26(a_inv * (c - b)));
+        } else if (islower((unsigned char)ciphertext[i])) {
+            int c = ciphertext[i] - 'a';
+            plaintext[i] = (char)('a' + mod26(a_inv * (c - b)));
+        } else {
+            plaintext[i] = ciphertext[i];
+        }
+    }
+    plaintext[strlen(ciphertext)] = '\0';
+}
+
+int main(void) {
+    char text[256], encrypted[256], decrypted[256];
+    int a, b;
+
+    printf("Enter plaintext: ");
+    if (fgets(text, sizeof(text), stdin) == NULL) {
+        return 1;
+    }
+    text[strcspn(text, "\n")] = '\0'; // Remove trailing newline
+
+    printf("Enter key a (must be coprime with 26): ");
+    if (scanf("%d", &a) != 1) {
+        return 1;
+    }
+
+    if (gcd(mod26(a), 26) != 1) {
+        printf("Invalid key: a = %d is not allowed because gcd(%d, 26) != 1.\n", a, mod26(a));
+        return 1;
+    }
+
+    printf("Enter key b (any integer): ");
+    if (scanf("%d", &b) != 1) {
+        return 1;
+    }
+
+    affineEncrypt(text, encrypted, a, b);
+    affineDecrypt(encrypted, decrypted, a, b);
+
+    printf("\nEncrypted: %s\n", encrypted);
+    printf("Decrypted: %s\n", decrypted);
+
+    return 0;
+}
